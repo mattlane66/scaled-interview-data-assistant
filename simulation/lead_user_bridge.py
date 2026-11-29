@@ -16,6 +16,7 @@ from plugin_runtime.operations import (
     inspect_mechanism_study,
     propose_transcript_research_route,
     reviewed_counterfactual_brief,
+    run_study_pipeline,
 )
 from simulation.ssr_benchmark import benchmark
 from simulation.ssr_comparison import compare_elicitation, cross_concept_prediction
@@ -29,6 +30,13 @@ def run(request):
         return compare_elicitation(request["input"])
     if operation == "cross_concept_prediction":
         return cross_concept_prediction(request["input"])
+    if operation == "interview_pipeline":
+        options = request["input"]
+        include = options.get("include_checkpoint", False)
+        if type(include) is not bool:
+            raise ValueError("include_checkpoint must be boolean")
+        return run_study_pipeline(options["bundle"], clusters=options.get("clusters", "none"),
+                                  include_checkpoint=include)
     checkpoint = request.get("checkpoint_json", "")
     if operation == "interview_route":
         return propose_transcript_research_route(request["input"], checkpoint)
