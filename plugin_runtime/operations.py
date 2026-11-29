@@ -292,6 +292,8 @@ def run_study_pipeline(
             k: v for k, v in os.environ.items()
             if k in {"PATH", "LANG", "LC_ALL", "SYSTEMROOT", "HOME", "TMPDIR"}
         }
+        safe_env["PYTHONDONTWRITEBYTECODE"] = "1"
+        safe_env["PYTHONNOUSERSITE"] = "1"
         try:
             completed = subprocess.run(
                 cmd, cwd=ROOT, env=safe_env, capture_output=True, text=True,
