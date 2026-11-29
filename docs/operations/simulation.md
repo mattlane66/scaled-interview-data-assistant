@@ -249,3 +249,5 @@ Only fictional examples and code belong in Git. `data/`, `outputs/`, original tr
 model prompt packets, generated proxies, and holdout responses must remain restricted, local or
 stored under an approved research system. Do not use simulations as the sole basis for high-impact
 decisions about individuals.
+
+For a justified multi-concept ordinal evaluation, see [Cross-concept SSR benchmark](ssr-benchmark.md). It is an optional adapted benchmark, not grade promotion or empirical evidence.
