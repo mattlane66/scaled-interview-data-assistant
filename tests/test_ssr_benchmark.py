@@ -1,4 +1,5 @@
 import unittest
+
 from simulation.ssr_benchmark import benchmark
 
 
@@ -13,7 +14,8 @@ def fixture():
         pmf=[float(j==i) for j in range(1,6)]
         concepts.append({"concept_id":str(i),
                          "human":[{"unit_id":f"h{i}-{j}","rating":i} for j in range(4)],
-                         "synthetic":[{"unit_id":f"s{i}-{j}","rating_probabilities":pmf} for j in range(2)]})
+                         "synthetic":[{"unit_id":f"s{i}-{j}","rating_probabilities":pmf}
+                                      for j in range(2)]})
     return {"design":design,"concepts":concepts,"split_size":2,"draws":10,"seed":123}
 
 
@@ -31,7 +33,8 @@ class SSRBenchmarkTests(unittest.TestCase):
     def test_constant_concepts(self):
         req=fixture()
         for c in req["concepts"]:
-            for row in c["human"]: row["rating"]=3
+            for row in c["human"]:
+                row["rating"]=3
         r=benchmark(req)
         self.assertIsNone(r["split_half_attainment"])
         self.assertEqual(r["undefined_draws"],10)
@@ -39,9 +42,11 @@ class SSRBenchmarkTests(unittest.TestCase):
     def test_repeated_unit_rejected(self):
         req=fixture()
         req["concepts"][1]["human"][0]["unit_id"]=req["concepts"][0]["human"][0]["unit_id"]
-        with self.assertRaises(ValueError): benchmark(req)
+        with self.assertRaises(ValueError):
+            benchmark(req)
 
     def test_small_cohort_rejected(self):
         req=fixture()
         req["split_size"]=3
-        with self.assertRaises(ValueError): benchmark(req)
+        with self.assertRaises(ValueError):
+            benchmark(req)

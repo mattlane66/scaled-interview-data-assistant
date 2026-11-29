@@ -11,7 +11,8 @@ import math
 import random
 import statistics as st
 from pathlib import Path
-from simulation.evaluation import ks_similarity, tvd, _normalize
+
+from simulation.evaluation import _normalize, ks_similarity, tvd
 
 
 def mean_pmf(rows):
@@ -48,7 +49,8 @@ def benchmark(request):
     size=request["split_size"]
     draws=request["draws"]
     seed=request["seed"]
-    if type(size) is not int or size<2 or type(draws) is not int or not 1<=draws<=20000 or type(seed) is not int:
+    if (type(size) is not int or size<2 or type(draws) is not int
+            or not 1<=draws<=20000 or type(seed) is not int):
         raise ValueError("Declare split size >=2, 1..20000 draws and integer seed")
     ids=set()
     units=set()
@@ -64,7 +66,8 @@ def benchmark(request):
             uid=row["unit_id"]
             rating=row["rating"]
             if not isinstance(uid,str) or not uid or uid in units:
-                raise ValueError("Independent globally unique unit IDs required; repeated-person design unsupported")
+                raise ValueError("Independent globally unique unit IDs required; "
+                                 "repeated-person design unsupported")
             if type(rating) is not int or not 1<=rating<=5:
                 raise ValueError("Human rating must be integer 1..5")
             units.add(uid)
@@ -76,13 +79,15 @@ def benchmark(request):
             units.add(uid)
             models.append(_normalize(row["rating_probabilities"]))
         if len(humans)<2*size or len(models)<size:
-            raise ValueError("Need >=2*split_size human and >=split_size synthetic units per concept")
+            raise ValueError("Need >=2*split_size human and >=split_size synthetic "
+                             "units per concept")
         data.append((cid,humans,models))
     by_concept=[]
     for cid,h,p in data:
         hp=human_pmf(h)
         mp=mean_pmf(p)
-        cosine=math.fsum(x*y for x,y in zip(hp,mp,strict=True))/(math.hypot(*hp)*math.hypot(*mp))
+        cosine=(math.fsum(x*y for x,y in zip(hp,mp,strict=True))
+                / (math.hypot(*hp)*math.hypot(*mp)))
         by_concept.append({"concept_id":cid,"n_human":len(h),"n_synthetic":len(p),
                            "human_pmf":hp,"synthetic_pmf":mp,"human_mean":expected(hp),
                            "synthetic_mean":expected(mp),"ks_similarity":ks_similarity(mp,hp),
@@ -108,22 +113,29 @@ def benchmark(request):
             hs.append(y)
     denominator=st.mean(hh) if hh else None
     numerator=st.mean(hs) if hs else None
-    return {"by_concept":by_concept,"mean_ks_similarity":st.mean(r["ks_similarity"] for r in by_concept),
+    return {"by_concept":by_concept,
+            "mean_ks_similarity":st.mean(r["ks_similarity"] for r in by_concept),
             "mean_tvd":st.mean(r["tvd"] for r in by_concept),
             "mean_distribution_cosine":st.mean(r["distribution_cosine"] for r in by_concept),
             "concept_mean_pearson":correlation([r["human_mean"] for r in by_concept],
                                               [r["synthetic_mean"] for r in by_concept]),
             "mean_human_human_split_correlation":denominator,
             "mean_human_synthetic_split_correlation":numerator,
-            "split_half_attainment":numerator/denominator if denominator is not None and denominator>0 else None,
-            "draws":draws,"valid_draws":len(hh),"undefined_draws":invalid,"seed":seed,"split_size":size,
+            "split_half_attainment":(numerator/denominator
+                                     if denominator is not None and denominator>0 else None),
+            "draws":draws,"valid_draws":len(hh),"undefined_draws":invalid,
+            "seed":seed,"split_size":size,
             "method":"MATCHED_COHORT_EXPECTED_RATING_SPLIT_HALF_ADAPTATION",
             "validation_status":"HOLDOUT_ATTESTED_NOT_INDEPENDENTLY_VERIFIED",
             "grade_promotion":False,
-            "limitations":["Ratio of average correlations, not individual accuracy or a longitudinal retest.",
-                           "Undefined draws excluded jointly; denominator near zero makes attainment unstable.",
-                           "Independent units within and across concepts required; repeated or clustered designs unsupported.",
-                           "Stated ordinal response fidelity does not establish purchases or intervention effects."]}
+            "limitations":["Ratio of average correlations, not individual accuracy "
+                           "or a longitudinal retest.",
+                           "Undefined draws excluded jointly; denominator near zero "
+                           "makes attainment unstable.",
+                           "Independent units within and across concepts required; "
+                           "repeated or clustered designs unsupported.",
+                           "Stated ordinal response fidelity does not establish purchases "
+                           "or intervention effects."]}
 
 
 def main():
@@ -137,4 +149,5 @@ def main():
         out.write("\n")
 
 
-if __name__=="__main__": main()
+if __name__=="__main__":
+    main()
