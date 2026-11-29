@@ -1,0 +1,65 @@
+"""Local Lead User Research bridge into existing interview and mechanism operations.
+
+No model calls, no source transfer, no promotion of an interview interpretation.
+All checkpoint operations retain the existing SIDA validators and review gates.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+from plugin_runtime.operations import (
+    checkpoint_summary,
+    compile_reviewed_mechanism_study,
+    draft_mechanism_study,
+    inspect_mechanism_study,
+    propose_transcript_research_route,
+    reviewed_counterfactual_brief,
+)
+from simulation.ssr_benchmark import benchmark
+from simulation.ssr_comparison import compare_elicitation, cross_concept_prediction
+
+
+def run(request):
+    operation = request["operation"]
+    if operation == "ssr_benchmark":
+        return benchmark(request["input"])
+    if operation == "compare_elicitation":
+        return compare_elicitation(request["input"])
+    if operation == "cross_concept_prediction":
+        return cross_concept_prediction(request["input"])
+    checkpoint = request.get("checkpoint_json", "")
+    if operation == "interview_route":
+        return propose_transcript_research_route(request["input"], checkpoint)
+    if not isinstance(checkpoint, str) or not checkpoint:
+        raise ValueError("An exact locally authorized SIDA checkpoint is required")
+    if operation == "checkpoint_summary":
+        return checkpoint_summary(checkpoint)
+    if operation == "draft_mechanism":
+        return draft_mechanism_study(checkpoint, request["input"])
+    if operation == "inspect_mechanism":
+        return inspect_mechanism_study(checkpoint, request["input"])
+    if operation == "compile_mechanism":
+        return compile_reviewed_mechanism_study(checkpoint, request["input"])
+    if operation == "counterfactual_brief":
+        return reviewed_counterfactual_brief(checkpoint, request["input"])
+    raise ValueError("Unsupported companion operation")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("input", type=Path)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    request = json.loads(args.input.read_text(encoding="utf-8"))
+    value = run(request)
+    with args.output.open("x", encoding="utf-8") as out:
+        json.dump({"operation": request["operation"], "result": value,
+                   "grade_promotion": False, "decision_authority": "HUMAN"},
+                  out, indent=2, allow_nan=False)
+        out.write("\n")
+
+
+if __name__ == "__main__":
+    main()
