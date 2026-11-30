@@ -46,10 +46,15 @@ def benchmark(request):
     concepts=request["concepts"]
     if not isinstance(concepts,list) or len(concepts)<3:
         raise ValueError("At least three held-out concepts required")
-    size=request["split_size"]
+    cohort_design=request.get("cohort_design","FIXED_SIZE")
+    if cohort_design not in ("FIXED_SIZE","PER_CONCEPT_HALF"):
+        raise ValueError("Unknown cohort design")
+    size=request.get("split_size")
+    if cohort_design=="PER_CONCEPT_HALF" and size is not None:
+        raise ValueError("Per-concept half design must not declare a common split size")
     draws=request["draws"]
     seed=request["seed"]
-    if (type(size) is not int or size<2 or type(draws) is not int
+    if ((cohort_design=="FIXED_SIZE" and (type(size) is not int or size<2)) or type(draws) is not int
             or not 1<=draws<=20000 or type(seed) is not int):
         raise ValueError("Declare split size >=2, 1..20000 draws and integer seed")
     ids=set()
@@ -78,17 +83,18 @@ def benchmark(request):
                 raise ValueError("Independent globally unique generated IDs required")
             units.add(uid)
             models.append(_normalize(row["rating_probabilities"]))
-        if len(humans)<2*size or len(models)<size:
+        split_n=len(humans)//2 if cohort_design=="PER_CONCEPT_HALF" else size
+        if split_n<2 or len(humans)<2*split_n or len(models)<split_n:
             raise ValueError("Need >=2*split_size human and >=split_size synthetic "
                              "units per concept")
-        data.append((cid,humans,models))
+        data.append((cid,humans,models,split_n))
     by_concept=[]
-    for cid,h,p in data:
+    for cid,h,p,split_n in data:
         hp=human_pmf(h)
         mp=mean_pmf(p)
         cosine=(math.fsum(x*y for x,y in zip(hp,mp,strict=True))
                 / (math.hypot(*hp)*math.hypot(*mp)))
-        by_concept.append({"concept_id":cid,"n_human":len(h),"n_synthetic":len(p),
+        by_concept.append({"concept_id":cid,"n_human":len(h),"n_synthetic":len(p),"cohort_size":split_n,
                            "human_pmf":hp,"synthetic_pmf":mp,"human_mean":expected(hp),
                            "synthetic_mean":expected(mp),"ks_similarity":ks_similarity(mp,hp),
                            "tvd":tvd(mp,hp),"distribution_cosine":cosine})
@@ -98,13 +104,13 @@ def benchmark(request):
     invalid=0
     for _ in range(draws):
         a,b,m=[],[],[]
-        for _,h,p in data:
+        for _,h,p,split_n in data:
             # Disjoint human halves, equal-sized synthetic cohort; use PMF means,
             # not categorical draws. This is a declared adaptation.
-            picked=rng.sample(h,2*size)
-            a.append(st.mean(picked[:size]))
-            b.append(st.mean(picked[size:]))
-            m.append(expected(mean_pmf(rng.sample(p,size))))
+            picked=rng.sample(h,2*split_n)
+            a.append(st.mean(picked[:split_n]))
+            b.append(st.mean(picked[split_n:]))
+            m.append(expected(mean_pmf(rng.sample(p,split_n))))
         x,y=correlation(a,b),correlation(a,m)
         if x is None or y is None:
             invalid+=1
@@ -124,11 +130,13 @@ def benchmark(request):
             "split_half_attainment":(numerator/denominator
                                      if denominator is not None and denominator>0 else None),
             "draws":draws,"valid_draws":len(hh),"undefined_draws":invalid,
-            "seed":seed,"split_size":size,
+            "seed":seed,"split_size":size,"cohort_design":cohort_design,
+            "odd_human_rule":"Randomly omit one per draw when using PER_CONCEPT_HALF",
             "method":"MATCHED_COHORT_EXPECTED_RATING_SPLIT_HALF_ADAPTATION",
             "validation_status":"HOLDOUT_ATTESTED_NOT_INDEPENDENTLY_VERIFIED",
             "grade_promotion":False,
-            "limitations":["Ratio of average correlations, not individual accuracy "
+            "limitations":["Per-concept half design follows Appendix A.3 cohort sizing; odd counts use an explicit adaptation. "
+                           "Ratio of average correlations, not individual accuracy "
                            "or a longitudinal retest.",
                            "Undefined draws excluded jointly; denominator near zero "
                            "makes attainment unstable.",
