@@ -18,6 +18,7 @@ from plugin_runtime.operations import (
     reviewed_counterfactual_brief,
     run_study_pipeline,
 )
+from simulation.maier_lightgbm import run as maier_lightgbm
 from simulation.ssr_benchmark import benchmark
 from simulation.ssr_comparison import compare_elicitation, cross_concept_prediction
 
@@ -30,6 +31,8 @@ def run(request):
         return compare_elicitation(request["input"])
     if operation == "cross_concept_prediction":
         return cross_concept_prediction(request["input"])
+    if operation == "maier_lightgbm":
+        return maier_lightgbm(request["input"])
     if operation == "interview_pipeline":
         options = request["input"]
         include = options.get("include_checkpoint", False)

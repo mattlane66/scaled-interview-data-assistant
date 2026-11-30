@@ -23,3 +23,27 @@ For operation cross_concept_prediction supply separate train/test rows with uniq
 [Maier et al. v3, Appendix A.3, equations 3–6](https://arxiv.org/html/2510.08338v3) use half the human respondents in each concept, with a matching synthetic cohort, and average the correlations over 2,000 resamples before dividing. The original implementation accepted one fixed split size for every concept. Set `cohort_design: "PER_CONCEPT_HALF"` and omit `split_size` to use floor(N_s/2) for each concept. An odd-sized human cohort randomly omits one respondent per draw (explicit implementation choice, not documented source detail). Every concept must have enough synthetic profiles. Specify `draws: 2000` for the paper's main resampling count. The default `FIXED_SIZE` remains backwards compatible. Matched comparisons require the same cohort design and resampling configuration.
 
 This follows the source sizing and metric formulas, not the original empirical experiment. Original participant data, stimuli, paired model outputs and exact LightGBM Appendix D replay are still missing. The added arithmetic oracles check non-overlapping PMFs, negative attainment, undefined correlation draws and uneven cohort sizes. Do not equate synthetic distribution or correlation fidelity with purchase behavior.
+
+## Appendix D LightGBM comparator
+
+Install the optional `appendix-d` extra for LightGBM 4.6.0. Execute
+`python -m simulation.maier_lightgbm input.json output.json` or use operation
+`maier_lightgbm` in the local Lead User bridge. The original comparator fits on
+28 of 57 concepts and tests the other 29, repeating the split 300 times. The
+runner accepts other concept counts for control cases and records each split.
+
+Each input row has an independent `unit_id`, `concept_id`, integer `rating`
+from 1 to 5 and the eight categorical `features` declared in `maier_lightgbm.py`.
+Use JSON null for missing features. Use `seed` and record the required
+collection, coding, population and provenance fields in `design`.
+Optional `iterations` and `split_half_draws` control the two resampling loops.
+Holdout concepts determine neither training rows nor category levels.
+Raw records stay local. The result contains concept-level split IDs and aggregate
+ordinal diagnostics. Review those IDs before sharing.
+
+The original survey ratings, stimuli, feature encodings and random draws remain
+unavailable here. This reproduces an executable procedure with declared
+adaptations. Control-case execution establishes software behavior. Independent
+validation and the original authors' numerical results require their data.
+
+[Maier et al., v3, Appendix D](https://arxiv.org/html/2510.08338v3#A4)
