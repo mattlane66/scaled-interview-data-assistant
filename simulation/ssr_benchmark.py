@@ -54,7 +54,8 @@ def benchmark(request):
         raise ValueError("Per-concept half design must not declare a common split size")
     draws=request["draws"]
     seed=request["seed"]
-    if ((cohort_design=="FIXED_SIZE" and (type(size) is not int or size<2)) or type(draws) is not int
+    if ((cohort_design=="FIXED_SIZE" and (type(size) is not int or size<2)) 
+            or type(draws) is not int
             or not 1<=draws<=20000 or type(seed) is not int):
         raise ValueError("Declare split size >=2, 1..20000 draws and integer seed")
     ids=set()
@@ -135,7 +136,8 @@ def benchmark(request):
             "method":"MATCHED_COHORT_EXPECTED_RATING_SPLIT_HALF_ADAPTATION",
             "validation_status":"HOLDOUT_ATTESTED_NOT_INDEPENDENTLY_VERIFIED",
             "grade_promotion":False,
-            "limitations":["Per-concept half design follows Appendix A.3 cohort sizing; odd counts use an explicit adaptation. "
+            "limitations":["Per-concept half design follows Appendix A.3 cohort sizing; "
+                           "odd counts use an explicit adaptation. "
                            "Ratio of average correlations, not individual accuracy "
                            "or a longitudinal retest.",
                            "Undefined draws excluded jointly; denominator near zero "
