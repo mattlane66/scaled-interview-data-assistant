@@ -1,8 +1,9 @@
 """Analytical distribution and correlation fixtures, not a Maier empirical replication."""
 import itertools
-import math
 import unittest
+
 from simulation.ssr_benchmark import benchmark
+
 
 class SSRReferenceOracleTests(unittest.TestCase):
     def fixture(self):
@@ -28,19 +29,23 @@ class SSRReferenceOracleTests(unittest.TestCase):
         self.assertEqual(out["valid_draws"],10)
         self.assertFalse(out["grade_promotion"])
         for row in out["by_concept"]:
-            hp=row["human_pmf"]; mp=row["synthetic_pmf"]
+            hp=row["human_pmf"]
+            mp=row["synthetic_pmf"]
             # Independent CDF and total-variation definitions.
             cdf_gaps=[abs(sum(hp[:i])-sum(mp[:i])) for i in range(1,6)]
-            subsets=itertools.chain.from_iterable(itertools.combinations(range(5),k) for k in range(6))
+            subsets=itertools.chain.from_iterable(
+                itertools.combinations(range(5),k) for k in range(6))
             self.assertAlmostEqual(row["ks_similarity"],1-max(cdf_gaps))
-            self.assertAlmostEqual(row["tvd"],max(abs(sum(hp[i]-mp[i] for i in s)) for s in subsets))
+            self.assertAlmostEqual(row["tvd"],
+                                   max(abs(sum(hp[i]-mp[i] for i in s)) for s in subsets))
             self.assertAlmostEqual(row["distribution_cosine"],0)
         self.assertAlmostEqual(out["mean_ks_similarity"],1/6)
         self.assertAlmostEqual(out["mean_tvd"],1)
     def test_undefined_draws(self):
         req=self.fixture()
         for c in req["concepts"]:
-            for row in c["human"]: row["rating"]=3
+            for row in c["human"]:
+                row["rating"]=3
         out=benchmark(req)
         self.assertEqual(out["valid_draws"],0)
         self.assertEqual(out["undefined_draws"],10)
@@ -51,7 +56,8 @@ class SSRReferenceOracleTests(unittest.TestCase):
         req.pop("split_size")
         req["cohort_design"]="PER_CONCEPT_HALF"
         for c,n in zip(req["concepts"],(5,6,9),strict=True):
-            i=int(c["concept_id"]); p=c["synthetic"][0]["rating_probabilities"]
+            i=int(c["concept_id"])
+            p=c["synthetic"][0]["rating_probabilities"]
             c["human"]=[{"unit_id":f"h{i}-{j}","rating":i} for j in range(n)]
             c["synthetic"]=[{"unit_id":f"s{i}-{j}","rating_probabilities":p} for j in range(n)]
         out=benchmark(req)
@@ -59,4 +65,5 @@ class SSRReferenceOracleTests(unittest.TestCase):
         self.assertAlmostEqual(out["split_half_attainment"],-1)
         self.assertIsNone(out["split_size"])
         req["split_size"]=2
-        with self.assertRaises(ValueError): benchmark(req)
+        with self.assertRaises(ValueError):
+            benchmark(req)
