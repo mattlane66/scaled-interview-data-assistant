@@ -45,3 +45,18 @@ class SSRReferenceOracleTests(unittest.TestCase):
         self.assertEqual(out["valid_draws"],0)
         self.assertEqual(out["undefined_draws"],10)
         self.assertIsNone(out["split_half_attainment"])
+
+    def test_paper_style_variable_cohorts(self):
+        req=self.fixture()
+        req.pop("split_size")
+        req["cohort_design"]="PER_CONCEPT_HALF"
+        for c,n in zip(req["concepts"],(5,6,9),strict=True):
+            i=int(c["concept_id"]); p=c["synthetic"][0]["rating_probabilities"]
+            c["human"]=[{"unit_id":f"h{i}-{j}","rating":i} for j in range(n)]
+            c["synthetic"]=[{"unit_id":f"s{i}-{j}","rating_probabilities":p} for j in range(n)]
+        out=benchmark(req)
+        self.assertEqual([x["cohort_size"] for x in out["by_concept"]],[2,3,4])
+        self.assertAlmostEqual(out["split_half_attainment"],-1)
+        self.assertIsNone(out["split_size"])
+        req["split_size"]=2
+        with self.assertRaises(ValueError): benchmark(req)
