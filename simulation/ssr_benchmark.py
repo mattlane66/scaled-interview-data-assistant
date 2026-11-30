@@ -54,7 +54,7 @@ def benchmark(request):
         raise ValueError("Per-concept half design must not declare a common split size")
     draws=request["draws"]
     seed=request["seed"]
-    if ((cohort_design=="FIXED_SIZE" and (type(size) is not int or size<2)) 
+    if ((cohort_design=="FIXED_SIZE" and (type(size) is not int or size<2))
             or type(draws) is not int
             or not 1<=draws<=20000 or type(seed) is not int):
         raise ValueError("Declare split size >=2, 1..20000 draws and integer seed")
@@ -95,7 +95,8 @@ def benchmark(request):
         mp=mean_pmf(p)
         cosine=(math.fsum(x*y for x,y in zip(hp,mp,strict=True))
                 / (math.hypot(*hp)*math.hypot(*mp)))
-        by_concept.append({"concept_id":cid,"n_human":len(h),"n_synthetic":len(p),"cohort_size":split_n,
+        by_concept.append({"concept_id":cid,"n_human":len(h),"n_synthetic":len(p),
+                           "cohort_size":split_n,
                            "human_pmf":hp,"synthetic_pmf":mp,"human_mean":expected(hp),
                            "synthetic_mean":expected(mp),"ks_similarity":ks_similarity(mp,hp),
                            "tvd":tvd(mp,hp),"distribution_cosine":cosine})
