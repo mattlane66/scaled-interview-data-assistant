@@ -599,3 +599,36 @@ def test_counterfactual_initialization_opt_in_preserves_old_simulation(source, t
     assert "design_hypothesis" in special
     assert not special["review"]["evidence_reviewed"]
     assert special["design_hypothesis"]["product_change"].startswith("REPLACE")
+
+
+def test_ssr_author_reference_applies_temperature_after_anchor_mean():
+    run, vectors = ssr_fixture_for_convention()
+    vectors.update(temperature=.5, transform="MAIER_REFERENCE_POST_MEAN")
+    assert measure(run, vectors)["aggregate"] == pytest.approx([.2, .8, 0, 0, 0])
+    vectors["transform"] = PAPER_TRANSFORM
+    assert measure(run, vectors)["aggregate"] == pytest.approx([.4, .6, 0, 0, 0])
+    vectors.update(temperature=0, transform="MAIER_REFERENCE_POST_MEAN")
+    assert measure(run, vectors)["aggregate"] == [0, 1, 0, 0, 0]
+
+
+def ssr_fixture_for_convention():
+    from simulation.core import sha256_text
+
+    run = {"run_id": "R001", "measurement": {
+        "question": "Will the workflow help?", "construct": "FIT", "anchor_version": "v1",
+        "scale": "FIVE_POINT_LIKERT",
+    }, "responses": [{"text": "hypothetical answer"}]}
+    sets = [
+        [[1, 0], [0, 1], [-1, 0], [-1, 0], [-1, 0]],
+        [[-1, 0], [1, 0], [-1, 0], [-1, 0], [-1, 0]],
+    ]
+    vectors = {"schema_version": "1.0", "run_id": "R001", "construct": "FIT",
+               "anchor_version": "v1", "embedding_model": "fixture",
+               "epsilon": 0, "temperature": 1,
+               "response_embeddings": [{"index": 0, "vector": [1, 0],
+                                        "text_sha256": sha256_text("hypothetical answer")}],
+               "anchor_sets": [{"id": str(i), "anchors": [
+                   {"rating": j, "text": str(j), "vector": vector}
+                   for j, vector in enumerate(anchors, 1)]
+               } for i, anchors in enumerate(sets, 1)]}
+    return run, vectors

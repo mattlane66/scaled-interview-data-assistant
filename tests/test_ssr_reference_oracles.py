@@ -67,3 +67,22 @@ class SSRReferenceOracleTests(unittest.TestCase):
         req["split_size"]=2
         with self.assertRaises(ValueError):
             benchmark(req)
+
+
+def test_cosine_is_invariant_to_extreme_positive_rescaling():
+    from simulation.ssr import cosine
+
+    # (3,4) dot (4,-3) is exactly zero in real arithmetic.
+    for a in (1e-300, 1e300):
+        for b in (1e-300, 1e300):
+            assert abs(cosine([3*a, 4*a], [4*b, -3*b])) < 1e-14
+            assert abs(cosine([3*a, 4*a], [b, 0]) - 0.6) < 1e-14
+
+
+def test_tiny_temperature_legacy_has_exact_tied_limit():
+    from simulation.ssr import distribution
+
+    # Cosines 1, 1, 0, -1, 0 imply weights 2, 2, 1, 0, 1.
+    pmf = distribution([1, 0], [[1, 0], [4, 0], [0, 1], [-1, 0], [0, -1]],
+                       epsilon=1., temperature=1e-300)
+    assert pmf == [.5, .5, 0., 0., 0.]
