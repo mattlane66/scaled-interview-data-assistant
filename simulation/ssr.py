@@ -143,7 +143,8 @@ def measure(run: dict[str, Any], vectors: dict[str, Any]) -> dict[str, Any]:
             if [item["rating"] for item in ordered] != [1, 2, 3, 4, 5]:
                 raise SimulationError("Each anchor set must cover ratings 1 through 5 once")
             pmf = distribution(entry["vector"], [a["vector"] for a in ordered],
-                               epsilon=epsilon, temperature=1. if post_mean else temperature, transform=transform)
+                               epsilon=epsilon, temperature=1. if post_mean else temperature,
+                               transform=transform)
             per_set.append(pmf)
         mean = _mean(per_set)
         if post_mean:
