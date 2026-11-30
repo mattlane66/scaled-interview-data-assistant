@@ -23,8 +23,10 @@ def compare_elicitation(request):
     baseline = inputs["SSR"]
     design_keys = ("construct", "population", "provenance")
     for value in inputs.values():
+        if value.get("cohort_design","FIXED_SIZE") != baseline.get("cohort_design","FIXED_SIZE"):
+            raise ValueError("Cohort designs differ")
         for key in ("split_size", "seed", "draws"):
-            if value[key] != baseline[key]:
+            if value.get(key) != baseline.get(key):
                 raise ValueError("Resampling configuration differs")
         if any(value["design"][k] != baseline["design"][k] for k in design_keys):
             raise ValueError("Methods must share the same outcome, population and provenance")
