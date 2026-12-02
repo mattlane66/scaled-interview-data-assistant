@@ -49,10 +49,15 @@ def run(request):
     if not isinstance(checkpoint, str) or not checkpoint:
         raise ValueError("An exact locally authorized SIDA checkpoint is required")
     if operation == "ssr_measure":
-        options = request["input"]
+        options = request.get("input")
+        if not isinstance(options, dict) or any(
+            not isinstance(options.get(key), dict) for key in ("scenario", "run", "vectors")
+        ):
+            raise ValueError("SSR input requires scenario, run, and vectors JSON objects")
         digest = sha256_text(checkpoint)
-        inspect_scenario(validate_checkpoint_document(json.loads(checkpoint)), digest, options["scenario"])
-        ensure_run_matches(options["run"], options["scenario"], digest)
+        scenario = options["scenario"]
+        inspect_scenario(validate_checkpoint_document(json.loads(checkpoint)), digest, scenario)
+        ensure_run_matches(options["run"], scenario, digest)
         return measure(options["run"], options["vectors"])
     if operation == "checkpoint_summary":
         return checkpoint_summary(checkpoint)

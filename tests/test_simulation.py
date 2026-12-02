@@ -243,6 +243,8 @@ def test_bridge_ssr_requires_exact_checkpoint_and_simulated_run(source):
         "input": {"scenario": scenario, "run": run, "vectors": vectors_for(run)},
     }
     assert bridge_run(request) == measure(run, request["input"]["vectors"])
+    with pytest.raises(ValueError, match="JSON objects"):
+        bridge_run({**request, "input": {**request["input"], "vectors": []}})
     with pytest.raises(SimulationError, match="different checkpoint"):
         bridge_run({**request, "checkpoint_json": request["checkpoint_json"] + "\n"})
     run["evidence_type"] = "OBSERVED"
