@@ -25,6 +25,7 @@ from simulation.core import (
 from simulation.counterfactual import build_brief, compare_briefs, render_brief
 from simulation.evaluation import assess, ks_similarity, tvd
 from simulation.handoff import protocol_input, protocol_runs
+from simulation.lead_user_bridge import run as bridge_run
 from simulation.report import render
 from simulation.ssr import PAPER_TRANSFORM, distribution, measure
 
@@ -232,6 +233,21 @@ def test_privacy_defaults_are_closed(source):
     scenario["review"]["processing_permitted"] = False
     with pytest.raises(SimulationError, match="not approved"):
         prepare(data, digest, scenario, include_verbatim=True)
+
+
+def test_bridge_ssr_requires_exact_checkpoint_and_simulated_run(source):
+    checkpoint, _, _, scenario = source
+    run = generated(source)
+    request = {
+        "operation": "ssr_measure", "checkpoint_json": checkpoint.read_text(encoding="utf-8"),
+        "input": {"scenario": scenario, "run": run, "vectors": vectors_for(run)},
+    }
+    assert bridge_run(request) == measure(run, request["input"]["vectors"])
+    with pytest.raises(SimulationError, match="different checkpoint"):
+        bridge_run({**request, "checkpoint_json": request["checkpoint_json"] + "\n"})
+    run["evidence_type"] = "OBSERVED"
+    with pytest.raises(SimulationError, match="does not match"):
+        bridge_run(request)
 
 
 def test_ssr_validates_vectors_and_rating_mass(source):

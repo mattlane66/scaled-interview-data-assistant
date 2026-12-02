@@ -261,4 +261,9 @@ Use the existing SSR implementation for a fixed, predeclared ordinal construct, 
 
 For a justified multi-concept ordinal evaluation, see [Cross-concept SSR benchmark](ssr-benchmark.md). It is an optional adapted benchmark, not grade promotion or empirical evidence.
 
+The local Lead User bridge operation `ssr_measure` accepts `checkpoint_json` as the exact
+checkpoint text and an `input` object containing `scenario`, `run`, and `vectors`. It
+validates the checkpoint, scenario approval and matching simulated run before applying the
+same SSR calculation as the CLI. Its receipt retains `SIMULATED_ESTIMATE` evidence.
+
 The `MAIER_REFERENCE_POST_MEAN` option reproduces the pinned author library's multi-set reduction. Epsilon is in cosine units rescaled to [0,1]. Form and average the untempered anchor-set PMFs for each response, then apply temperature. At T=0, a nonuniform PMF selects its first argmax and a fully uniform PMF stays uniform. In contrast, `MAIER_V3_SINGLE_MINIMUM` uses raw-cosine epsilon and temperatures each set before averaging. At the paper's main epsilon=0 and T=1 these conventions agree on nondegenerate sets. The reference mode rejects zero-mass sets explicitly instead of emitting NaN.

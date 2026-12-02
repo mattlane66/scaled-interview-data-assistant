@@ -18,7 +18,10 @@ from plugin_runtime.operations import (
     reviewed_counterfactual_brief,
     run_study_pipeline,
 )
+from scripts.checkpoint_validation import validate_checkpoint_document
+from simulation.core import ensure_run_matches, inspect_scenario, sha256_text
 from simulation.maier_lightgbm import run as maier_lightgbm
+from simulation.ssr import measure
 from simulation.ssr_benchmark import benchmark
 from simulation.ssr_comparison import compare_elicitation, cross_concept_prediction
 
@@ -45,6 +48,12 @@ def run(request):
         return propose_transcript_research_route(request["input"], checkpoint)
     if not isinstance(checkpoint, str) or not checkpoint:
         raise ValueError("An exact locally authorized SIDA checkpoint is required")
+    if operation == "ssr_measure":
+        options = request["input"]
+        digest = sha256_text(checkpoint)
+        inspect_scenario(validate_checkpoint_document(json.loads(checkpoint)), digest, options["scenario"])
+        ensure_run_matches(options["run"], options["scenario"], digest)
+        return measure(options["run"], options["vectors"])
     if operation == "checkpoint_summary":
         return checkpoint_summary(checkpoint)
     if operation == "draft_mechanism":
