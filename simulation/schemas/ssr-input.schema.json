@@ -38,9 +38,13 @@
       "type": "number",
       "minimum": 0
     },
+    "transform": {
+      "enum": ["MAIER_V3_SINGLE_MINIMUM", "LEGACY_UNIFORM_EPSILON", "MAIER_REFERENCE_POST_MEAN"],
+      "description": "Omission preserves existing v1 behavior. Paper mode uses raw cosine units. Reference mode uses normalized cosine units and post-mean temperature."
+    },
     "temperature": {
       "type": "number",
-      "exclusiveMinimum": 0
+      "minimum": 0
     },
     "anchor_sets": {
       "type": "array",

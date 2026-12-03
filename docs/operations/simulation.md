@@ -155,7 +155,29 @@ Provide one vector per generated response, its SHA-256 text hash, the embedding 
 and 2+ unique reference sets of five anchor texts and their vectors (six recommended).
 Embeddings must be generated consistently, using the same model and preprocessing;
 the CLI cannot verify external embeddings were produced honestly or consistently.
-The SSR defaults `epsilon=0` and `temperature=1` follow Maier et al.
+The SSR defaults `epsilon=0` and `temperature=1` follow the primary analysis in
+[Maier et al., Appendix A.4.3](https://arxiv.org/abs/2510.08338v3).
+Set `"transform": "MAIER_V3_SINGLE_MINIMUM"` in the vectors file for Eq. 8–9.
+This adds positive epsilon only to the first minimum in rating order and
+expresses epsilon in raw cosine units. To match the authors' library, which
+rescales cosine to [0,1], supply twice the library's epsilon. The output records
+an explicitly supplied transform. Existing files with no transform retain the
+uniform-epsilon calculation and their original output format. At zero epsilon
+both transforms give the same PMF for nondegenerate anchors. Compare tuned
+parameters on development data before scoring a held-out construct.
+The paper-mode quality check refuses equal similarities across all anchors,
+including when positive epsilon would make the literal formula one-hot.
+For multiple anchor sets, this adapter applies temperature within each set and
+then averages their probability distributions. The authors' reference library
+applies temperature after averaging in its public mean mode. These operations
+agree at the published benchmark setting of unit rating temperature.
+Version and freeze the exact anchors, embedding model, transform, epsilon and
+temperature before seeing holdout outputs. The scenario binds the construct and
+anchor version. The vectors supply the transform and settings, so their prior
+selection and the anchor content remain external attestations. The evaluation
+binds the measurement artifact after scoring. Keep separate per-set outputs if
+needed. The standard output summarizes sensitivity as the maximum per-set TVD
+from the mean PMF per response.
 
 ~~~bash
 python scripts/simulation_cli.py ssr \
@@ -227,3 +249,21 @@ Only fictional examples and code belong in Git. `data/`, `outputs/`, original tr
 model prompt packets, generated proxies, and holdout responses must remain restricted, local or
 stored under an approved research system. Do not use simulations as the sole basis for high-impact
 decisions about individuals.
+
+
+## Shared simulation-assisted discovery and scarce-data methods
+
+Use the [shared methodology](https://github.com/mattlane66/behavioral-simulation-for-agents-and-humans/blob/79b72edf06529164476970887b4dca58da0d08d4/behavioral-simulation/references/scarce-evidence.md) for the optional, separate simulation research lane. After the reviewed checkpoint and permission gate, use plausibility-space exploration to identify overlooked episodes, alternative A→B explanations, counterexamples or interview questions; use individual proxy only with eligible person-specific grounding; route population prediction and multi-agent dynamics to the companion Behavioral Simulation skill using its own population/system design. Do not silently run these modes in the existing individual scenario CLI. Before review, no grounded transcript packet may be generated; an ungrounded L0 scenario can be run separately without restricted data.
+
+Simulated responses remain SIMULATED_ESTIMATE and never enter evidence_bank, A/B codes/links, real episode counts, incidence, association or clustering. For any proposed missing mechanism, retain original evidence references as grounding, not proof; turn the proposal into a test or search and collect real new evidence through the normal workflow. Do not infer missing A/B links, causal attribution or jobs from generated cases. Do not count simulations as additional interviews. If public discovery suggests lead users, route to Lead User Research for independently inspected qualification, not an auto-qualified case.
+
+Use the existing SSR implementation for a fixed, predeclared ordinal construct, with anchor and embedding provenance. The shared upstream computational primitive was extracted from this implementation. Do not infer behavior or a grade from SSR. For a separate, population-sampled scalar estimand, the companion fixed-weight rectification calculator can use paired human labels and real unlabeled covariate units drawn from the same population; a convenience set of interviews cannot satisfy its sampling contract. Preserve an independent human-only comparator, holdouts, variance and conditional relationship checks. The upstream module is optional, not a dependency installed or executed by this repo; no private data is transferred. Pin upstream review commit 79b72edf06529164476970887b4dca58da0d08d4 until release review; existing v0.1.0 schema adapter remains unchanged. Do not claim automatic integration of population or multi-agent execution.
+
+For a justified multi-concept ordinal evaluation, see [Cross-concept SSR benchmark](ssr-benchmark.md). It is an optional adapted benchmark, not grade promotion or empirical evidence.
+
+The local Lead User bridge operation `ssr_measure` accepts `checkpoint_json` as the exact
+checkpoint text and an `input` object containing `scenario`, `run`, and `vectors`. It
+validates the checkpoint, scenario approval and matching simulated run before applying the
+same SSR calculation as the CLI. Its receipt retains `SIMULATED_ESTIMATE` evidence.
+
+The `MAIER_REFERENCE_POST_MEAN` option reproduces the pinned author library's multi-set reduction. Epsilon is in cosine units rescaled to [0,1]. Form and average the untempered anchor-set PMFs for each response, then apply temperature. At T=0, a nonuniform PMF selects its first argmax and a fully uniform PMF stays uniform. In contrast, `MAIER_V3_SINGLE_MINIMUM` uses raw-cosine epsilon and temperatures each set before averaging. At the paper's main epsilon=0 and T=1 these conventions agree on nondegenerate sets. The reference mode rejects zero-mass sets explicitly instead of emitting NaN.

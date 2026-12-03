@@ -25,8 +25,9 @@ from simulation.core import (
 from simulation.counterfactual import build_brief, compare_briefs, render_brief
 from simulation.evaluation import assess, ks_similarity, tvd
 from simulation.handoff import protocol_input, protocol_runs
+from simulation.lead_user_bridge import run as bridge_run
 from simulation.report import render
-from simulation.ssr import distribution, measure
+from simulation.ssr import PAPER_TRANSFORM, distribution, measure
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures"
@@ -234,6 +235,23 @@ def test_privacy_defaults_are_closed(source):
         prepare(data, digest, scenario, include_verbatim=True)
 
 
+def test_bridge_ssr_requires_exact_checkpoint_and_simulated_run(source):
+    checkpoint, _, _, scenario = source
+    run = generated(source)
+    request = {
+        "operation": "ssr_measure", "checkpoint_json": checkpoint.read_text(encoding="utf-8"),
+        "input": {"scenario": scenario, "run": run, "vectors": vectors_for(run)},
+    }
+    assert bridge_run(request) == measure(run, request["input"]["vectors"])
+    with pytest.raises(ValueError, match="JSON objects"):
+        bridge_run({**request, "input": {**request["input"], "vectors": []}})
+    with pytest.raises(SimulationError, match="different checkpoint"):
+        bridge_run({**request, "checkpoint_json": request["checkpoint_json"] + "\n"})
+    run["evidence_type"] = "OBSERVED"
+    with pytest.raises(SimulationError, match="does not match"):
+        bridge_run(request)
+
+
 def test_ssr_validates_vectors_and_rating_mass(source):
     run = generated(source)
     output = measure(run, vectors_for(run))
@@ -254,6 +272,44 @@ def test_ssr_validates_vectors_and_rating_mass(source):
         measure(run, broken)
     with pytest.raises(SimulationError, match="degenerate"):
         distribution([1.0, 0.0], [[1.0, 0.0]] * 5)
+
+
+def test_ssr_paper_equations_and_optional_provenance(source):
+    vector = [1, 0]
+    anchors = [[-1, 0], [-1, 0], [0, 1], [0, -1], [1, 0]]
+    legacy = distribution(vector, anchors, epsilon=1)
+    assert legacy == pytest.approx([1 / 9, 1 / 9, 2 / 9, 2 / 9, 3 / 9])
+    paper = distribution(vector, anchors, epsilon=1, temperature=0.5,
+                         transform=PAPER_TRANSFORM)
+    assert paper == pytest.approx([1 / 7, 0, 1 / 7, 1 / 7, 4 / 7])
+    assert distribution(vector, anchors, temperature=0.5, transform=PAPER_TRANSFORM) == (
+        pytest.approx(distribution(vector, anchors, temperature=0.5))
+    )
+    with pytest.raises(SimulationError, match="degenerate"):
+        distribution(vector, [vector] * 5, epsilon=1, transform=PAPER_TRANSFORM)
+
+    run = generated(source)
+    vectors = vectors_for(run)
+    assert "transform" not in measure(run, vectors)
+    vectors["transform"] = PAPER_TRANSFORM
+    vectors["epsilon"] = 0.1
+    assert measure(run, vectors)["transform"] == PAPER_TRANSFORM
+
+
+def test_ssr_temperature_applies_to_each_anchor_set_before_averaging(source):
+    run = generated(source)
+    vectors = vectors_for(run)
+    vectors.update(temperature=0.5, transform=PAPER_TRANSFORM)
+    for response in vectors["response_embeddings"]:
+        response["vector"] = [1, 0]
+    for anchor_set, similarities in zip(
+        vectors["anchor_sets"], ([0, 1, 1, 0, 0], [0, 0, 1, 1, 1]), strict=True,
+    ):
+        for anchor, similarity in zip(anchor_set["anchors"], similarities, strict=True):
+            anchor["vector"] = [1, 0] if similarity else [0, 1]
+    aggregate = measure(run, vectors)["aggregate"]
+    assert aggregate == pytest.approx([0, 1 / 4, 5 / 12, 1 / 6, 1 / 6])
+    assert aggregate != pytest.approx([0, 9 / 42, 25 / 42, 4 / 42, 4 / 42])
 
 
 def test_holdout_checks_leakage_and_never_promotes_grade(source):
@@ -561,3 +617,36 @@ def test_counterfactual_initialization_opt_in_preserves_old_simulation(source, t
     assert "design_hypothesis" in special
     assert not special["review"]["evidence_reviewed"]
     assert special["design_hypothesis"]["product_change"].startswith("REPLACE")
+
+
+def test_ssr_author_reference_applies_temperature_after_anchor_mean():
+    run, vectors = ssr_fixture_for_convention()
+    vectors.update(temperature=.5, transform="MAIER_REFERENCE_POST_MEAN")
+    assert measure(run, vectors)["aggregate"] == pytest.approx([.2, .8, 0, 0, 0])
+    vectors["transform"] = PAPER_TRANSFORM
+    assert measure(run, vectors)["aggregate"] == pytest.approx([.4, .6, 0, 0, 0])
+    vectors.update(temperature=0, transform="MAIER_REFERENCE_POST_MEAN")
+    assert measure(run, vectors)["aggregate"] == [0, 1, 0, 0, 0]
+
+
+def ssr_fixture_for_convention():
+    from simulation.core import sha256_text
+
+    run = {"run_id": "R001", "measurement": {
+        "question": "Will the workflow help?", "construct": "FIT", "anchor_version": "v1",
+        "scale": "FIVE_POINT_LIKERT",
+    }, "responses": [{"text": "hypothetical answer"}]}
+    sets = [
+        [[1, 0], [0, 1], [-1, 0], [-1, 0], [-1, 0]],
+        [[-1, 0], [1, 0], [-1, 0], [-1, 0], [-1, 0]],
+    ]
+    vectors = {"schema_version": "1.0", "run_id": "R001", "construct": "FIT",
+               "anchor_version": "v1", "embedding_model": "fixture",
+               "epsilon": 0, "temperature": 1,
+               "response_embeddings": [{"index": 0, "vector": [1, 0],
+                                        "text_sha256": sha256_text("hypothetical answer")}],
+               "anchor_sets": [{"id": str(i), "anchors": [
+                   {"rating": j, "text": str(j), "vector": vector}
+                   for j, vector in enumerate(anchors, 1)]
+               } for i, anchors in enumerate(sets, 1)]}
+    return run, vectors
