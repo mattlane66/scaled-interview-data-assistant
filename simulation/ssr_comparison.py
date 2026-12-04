@@ -96,6 +96,14 @@ def cross_concept_prediction(request):
     if (not isinstance(feature_names, list) or not feature_names
             or len(set(feature_names)) != len(feature_names)):
         raise ValueError("Declare unique feature names")
+    baseline_features = request.get("baseline_features")
+    if baseline_features is not None and (
+        not isinstance(baseline_features, list) or not baseline_features
+        or any(not isinstance(key, str) or key not in feature_names for key in baseline_features)
+        or len(set(baseline_features)) != len(baseline_features)
+        or len(baseline_features) >= len(feature_names)
+    ):
+        raise ValueError("use a nonempty proper feature subset for the matched baseline")
     units = set()
 
     def parse(rows):
@@ -131,8 +139,15 @@ def cross_concept_prediction(request):
     mean = xt.mean(axis=0)
     sd = xt.std(axis=0)
     sd[sd == 0] = 1
-    model = Ridge(alpha=alpha).fit((xt - mean) / sd, yt)
-    prediction = model.predict((xv - mean) / sd)
+    standardized_train = (xt - mean) / sd
+    standardized_test = (xv - mean) / sd
+    model = Ridge(alpha=alpha).fit(standardized_train, yt)
+    prediction = model.predict(standardized_test)
+    ablation_errors = None
+    if baseline_features is not None:
+        columns = [feature_names.index(name) for name in baseline_features]
+        ablation = Ridge(alpha=alpha).fit(standardized_train[:, columns], yt)
+        ablation_errors = abs(ablation.predict(standardized_test[:, columns]) - yv)
     baseline = float(yt.mean())
     errors = abs(prediction - yv)
     constant_errors = abs(baseline - yv)
@@ -144,7 +159,11 @@ def cross_concept_prediction(request):
             "ridge_mae": float(errors[idx].mean()),
             "training_mean_mae": float(constant_errors[idx].mean()),
         })
-    return {
+        if ablation_errors is not None:
+            row = by_concept[-1]
+            row["matched_baseline_mae"] = float(ablation_errors[idx].mean())
+            row["mae_gain"] = row["matched_baseline_mae"] - row["ridge_mae"]
+    result = {
         "model": "FIXED_RIDGE_ADAPTATION", "alpha": alpha,
         "n_train": len(train), "n_test": len(test),
         "n_train_concepts": len(set(train)), "n_test_concepts": len(set(test)),
@@ -154,6 +173,14 @@ def cross_concept_prediction(request):
         "note": "Feature provenance and holdout isolation attested, not proven. "
                 "No causal or purchase prediction claim.",
     }
+    if baseline_features is not None:
+        result["matched_ablation"] = {
+            "baseline_features": baseline_features,
+            "added_features": [name for name in feature_names if name not in baseline_features],
+            "matched_baseline_macro_mae": st.mean(r["matched_baseline_mae"] for r in by_concept),
+            "macro_mae_gain": st.mean(row["mae_gain"] for row in by_concept),
+        }
+    return result
 
 
 def main():
