@@ -49,3 +49,36 @@ class SSRComparisonTests(unittest.TestCase):
         req["test"][0]["concept_id"] = "1"
         with self.assertRaises(ValueError):
             cross_concept_prediction(req)
+
+
+def test_matched_feature_ablation_controls_incremental_signal(tmp_path):
+    import json
+    import subprocess
+    import sys
+    design = dict.fromkeys(("held_out_concepts_attested", "real_outcomes_attested",
+                            "frozen_features_attested", "independent_units_attested"), True)
+
+    def partition(first):
+        return [
+            {"unit_id": f"{c}/{i}", "concept_id": str(c),
+             "rating": y, "features": {"fixed": 0, "added": z}}
+            for c in range(first, first + 2)
+            for i, (z, y) in enumerate(((-1, 1), (1, 5)))
+        ]
+
+    request = {"design": design, "alpha": 1.0, "features": ["fixed", "added"],
+               "baseline_features": ["fixed"], "train": partition(0), "test": partition(2)}
+    result = cross_concept_prediction(request)
+    # Centered unit-variance feature x: beta=(x'y)/(x'x+1)=8/5.
+    assert abs(result["concept_macro_mae"] - .4) < 1e-12
+    assert abs(result["matched_ablation"]["macro_mae_gain"] - 1.6) < 1e-12
+    for row in request["test"]:
+        row["rating"] = 6 - row["rating"]
+    inputs, output = tmp_path / "input.json", tmp_path / "output.json"
+    payload = {"operation": "cross_concept_prediction", "input": request}
+    inputs.write_text(json.dumps(payload), encoding="utf-8")
+    subprocess.run([sys.executable, "-m", "simulation.lead_user_bridge", str(inputs), str(output)],
+                   check=True)
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["grade_promotion"] is False
+    assert abs(report["result"]["matched_ablation"]["macro_mae_gain"] + 1.6) < 1e-12
